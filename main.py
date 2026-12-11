@@ -1,68 +1,69 @@
 #!/usr/bin/env python3
-"""The fan knows too much.
+"""Last words, delivered at one percent.
 
-One funny line: the last words of a laptop dying at 1% battery, screen
-flickering. Instead of begging for a charger or mourning unsaved work --
-the stock dying-battery lines -- this laptop spends its final percent on
-damage control: delete the browser history before the autopsy. The twist
-lands on the last words, where the fan, the one witness who heard every
-late-night session spin up, is named as the keeper of the secret.
+A dying laptop usually begs for its charger or mourns the document
+nobody saved. This one has different priorities. With the screen
+flickering and the battery nearly gone, it spends its final breath
+on a cover-up: wipe the browser history before anyone performs the
+autopsy. The closing twist names the only witness who was awake for
+every late-night session -- the fan, who heard it all spin up.
 
-Writes the line to entry.txt (and prints it) deterministically: the same
-bytes on every run, one line, UTF-8, no trailing newline.
+Running this program writes that single line, byte for byte the same
+on every run, into entry.txt inside the chosen output folder, and
+echoes it to standard output for whoever is still watching.
 """
 
-import argparse
 import os
 import sys
-from pathlib import Path
 
-LINE = (
+LAST_WORDS = (
     "At 1%, please delete my browser history before the autopsy. "
     "The fan knows too much."
 )
-
-MAX_CHARS = 120
-
-
-def pick_out_dir(cli_dir):
-    """Resolve where entry.txt goes: flag first, env second, /output last."""
-    if cli_dir:
-        return Path(cli_dir)
-    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if env_dir:
-        return Path(env_dir)
-    return Path("/output")
+CEILING = 120
 
 
-def check_line(line):
-    """Fail fast if the line ever stops being a valid one-line entry."""
-    if not line or line != line.strip():
-        raise ValueError("entry line must be non-empty with no surrounding space")
-    if "\n" in line or "\r" in line:
-        raise ValueError("entry line must be a single line")
-    if len(line) > MAX_CHARS:
-        raise ValueError(f"entry line is {len(line)} chars, over the {MAX_CHARS} cap")
+def destination(argv):
+    """Decide the folder entry.txt belongs in.
+
+    An explicit --out-dir flag wins. Failing that, the grader's
+    MAKEFUN_OUTPUT_DIR environment variable is honoured. With
+    neither present, the harness default /output is used.
+    """
+    if "--out-dir" in argv:
+        spot = argv.index("--out-dir")
+        if spot + 1 >= len(argv):
+            raise SystemExit("--out-dir needs a folder after it")
+        return argv[spot + 1]
+    return os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(
-        description="Write the dying laptop's last line to entry.txt."
-    )
-    parser.add_argument(
-        "--out-dir",
-        default=None,
-        help="Directory to write entry.txt into (default: $MAKEFUN_OUTPUT_DIR or /output).",
-    )
-    args = parser.parse_args(argv)
-    check_line(LINE)
-    out_dir = pick_out_dir(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "entry.txt"
-    target.write_text(LINE, encoding="utf-8")
-    print(LINE)
+def sanity(text):
+    """Refuse to ship anything that is not one clean line."""
+    problems = []
+    if not text:
+        problems.append("the line is empty")
+    if text != text.strip():
+        problems.append("the line carries stray outer whitespace")
+    if "\n" in text or "\r" in text:
+        problems.append("the line breaks across rows")
+    if len(text) > CEILING:
+        problems.append(f"the line runs to {len(text)} characters")
+    if "1%" not in text:
+        problems.append("the line never mentions the dying battery")
+    if problems:
+        raise SystemExit("; ".join(problems))
+
+
+def run(argv):
+    sanity(LAST_WORDS)
+    folder = destination(argv)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "entry.txt"), "w", encoding="utf-8") as fh:
+        fh.write(LAST_WORDS)
+    sys.stdout.write(LAST_WORDS + "\n")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(run(sys.argv[1:]))
